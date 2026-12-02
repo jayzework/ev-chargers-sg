@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>EV Chargers SG</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
@@ -111,26 +111,34 @@
   .settings h4 { margin: 0 0 8px; font-size: 12px; }
   .settings label.chk { color: var(--text); }
   .settings .hint { color: var(--muted); font-size: 10px; margin: 2px 0 0 22px; }
-  .leaflet-popup-content { margin: 12px 14px; min-width: 240px; }
+  .leaflet-popup-content { margin: 12px 14px; min-width: min(240px, calc(100vw - 76px)); }
   .pop h3 { margin: 0 0 2px; font-size: 13px; }
   .pop .addr { color: #666; font-size: 11px; margin-bottom: 8px; }
   .pop table { width: 100%; border-collapse: collapse; font-size: 11px; }
   .pop td, .pop th { padding: 3px 4px; border-bottom: 1px solid #eee; text-align: left; }
   .pop a { color: #0b7a5c; }
   @media (max-width: 760px) {
-    /* Docked to the bottom edge on phones */
-    aside { top: auto; right: 0; width: auto; height: var(--panel-h); border-right: 0; border-top: 1px solid var(--line); }
-    .app.collapsed aside { transform: translateY(calc(100% + var(--gap) + 4px)); }
-    .resizer { top: 0; left: 0; right: auto; width: 100%; height: 18px; cursor: row-resize; }
+    /* Phones: a bottom sheet with three heights (data-sheet on .app):
+       peek = just the search bar, half = default, full = almost the whole screen.
+       It never disappears completely, so it can always be brought back. */
+    .app { height: 100dvh; }
+    aside { top: auto; right: 0; width: auto; height: var(--panel-h); border-right: 0; border-top: 1px solid var(--line);
+      border-radius: 14px 14px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); transition: height .25s ease; }
+    .app.collapsed aside { transform: none; } /* the desktop "hidden" state doesn't apply on phones */
+    .app[data-sheet="full"] aside { height: calc(100% - 56px - env(safe-area-inset-top, 0px)); }
+    .app[data-sheet="peek"] aside { height: auto; }
+    .app[data-sheet="peek"] header, .app[data-sheet="peek"] #banner, .app[data-sheet="peek"] #list,
+    .app[data-sheet="peek"] .controls > :not(#q) { display: none; }
+    .app[data-sheet="peek"] .controls { border-bottom: 0; }
+    .app.dragging aside { transition: none; }
+    /* Big, easy-to-hit handle: tap to switch between search bar and list, or drag */
+    .resizer { position: relative; flex: none; width: 100%; height: 24px; cursor: row-resize; display: grid; place-items: center; }
     .resizer::after { display: none; }
-    .grip { display: block; width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 7px auto 0; }
-    header { padding-top: 18px; }
-    #toggle, .app.collapsed #toggle { left: 50%; top: auto; bottom: calc(var(--panel-h) + var(--gap)); transform: translateX(-50%); width: 56px; height: 22px; border-radius: 8px 8px 0 0;
-      border: 1px solid var(--line); border-bottom: 0; box-shadow: 0 -2px 6px rgba(0,0,0,.15); transition: bottom .25s ease; }
-    .app.collapsed #toggle { bottom: 0; }
-    #toggle .arr { transform: rotate(-90deg); }
-    .app.collapsed #toggle .arr { transform: rotate(90deg); }
+    .grip { display: block; width: 44px; height: 5px; border-radius: 3px; background: var(--muted); opacity: .5; }
+    header { padding-top: 2px; }
+    #toggle { display: none; }
     header .stats { display: none; }
+    .leaflet-top { top: env(safe-area-inset-top, 0px); }
   }
 </style>
 </head>
@@ -385,7 +393,7 @@ function render() {
   cluster.clearLayers();
   markers.clear();
   for (const loc of list) {
-    const m = L.marker([loc.lat, loc.lng], { icon: icon(loc), title: loc.name }).bindPopup(() => popup(loc), { maxWidth: 360, autoPanPaddingTopLeft: POPUP_PAD_TL, autoPanPaddingBottomRight: POPUP_PAD_BR });
+    const m = L.marker([loc.lat, loc.lng], { icon: icon(loc), title: loc.name }).bindPopup(() => popup(loc), { maxWidth: Math.min(360, innerWidth - 90), autoPanPaddingTopLeft: POPUP_PAD_TL, autoPanPaddingBottomRight: POPUP_PAD_BR });
     markers.set(loc.id, m);
     cluster.addLayer(m);
   }
@@ -414,6 +422,8 @@ $("list").addEventListener("click", (e) => {
   if (!m) return;
   document.querySelectorAll(".item.active").forEach((x) => x.classList.remove("active"));
   el.classList.add("active");
+  // On a phone, drop the sheet to the search bar so the map and popup are visible.
+  if (isMobile()) { document.activeElement?.blur(); setSheet("peek"); }
   cluster.zoomToShowLayer(m, () => m.openPopup());
 });
 $("sort").addEventListener("change", () => { if ($("sort").value === "dist" && !me) $("locate").click(); });
@@ -559,11 +569,37 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 // The panel floats over the map, so keep popups from opening underneath it.
 // Leaflet reads these arrays each time a popup auto-pans, so mutating them is enough.
 function updatePopupPadding() {
-  const open = !app.classList.contains("collapsed"), panel = $("panel");
-  POPUP_PAD_TL[0] = open && !isMobile() ? panel.offsetLeft + panel.offsetWidth + 16 : 16;
-  POPUP_PAD_BR[1] = open && isMobile() ? panel.offsetHeight + 24 : 16;
+  const panel = $("panel");
+  if (isMobile()) {
+    // The sheet always covers the bottom of the map; keep popups above it and below the zoom buttons.
+    POPUP_PAD_TL[0] = 16;
+    POPUP_PAD_TL[1] = 80;
+    POPUP_PAD_BR[0] = 56;
+    POPUP_PAD_BR[1] = panel.offsetHeight + 24;
+  } else {
+    const open = !app.classList.contains("collapsed");
+    POPUP_PAD_TL[0] = open ? panel.offsetLeft + panel.offsetWidth + 16 : 16;
+    POPUP_PAD_TL[1] = 16;
+    POPUP_PAD_BR[0] = 16;
+    POPUP_PAD_BR[1] = 16;
+  }
 }
 addEventListener("resize", updatePopupPadding);
+
+// --- Phone bottom sheet: peek (search bar only) / half / full ----------------
+function setSheet(state) {
+  app.dataset.sheet = state;
+  store.set("sheet", state);
+  $("resizer").setAttribute("aria-label", state === "peek" ? "Show list" : "Minimise list");
+  // Wait for the height transition before measuring.
+  setTimeout(updatePopupPadding, 300);
+}
+setSheet(["peek", "half", "full"].includes(store.get("sheet")) ? store.get("sheet") : "half");
+
+// Searching on a phone: open the sheet fully so results sit above the keyboard.
+$("q").addEventListener("focus", () => { if (isMobile()) setSheet("full"); });
+// Tapping the map while the list fills the screen drops it back to half.
+map.on("click", () => { if (isMobile() && app.dataset.sheet === "full") setSheet("half"); });
 
 function setCollapsed(c) {
   app.classList.toggle("collapsed", c);
@@ -584,13 +620,16 @@ resizer.addEventListener("pointerdown", (e) => {
   e.preventDefault();
   resizer.setPointerCapture(e.pointerId);
   app.classList.add("dragging");
-  setCollapsed(false);
+  if (!isMobile()) setCollapsed(false);
+  const startY = e.clientY;
+  let moved = false;
   const move = (ev) => {
-    // Measure from the panel's floating edge (it sits a small gap in from the window edge).
     const panel = $("panel");
     if (isMobile()) {
-      const bottomGap = window.innerHeight - panel.getBoundingClientRect().bottom;
-      const h = clamp(window.innerHeight - bottomGap - ev.clientY, 120, window.innerHeight - 80);
+      if (Math.abs(ev.clientY - startY) < 6) return; // a tap, not a drag
+      moved = true;
+      const h = clamp(app.clientHeight - ev.clientY + app.getBoundingClientRect().top, 60, app.clientHeight - 56);
+      app.dataset.sheet = "half"; // drag freely, then snap on release
       app.style.setProperty("--panel-h", h + "px");
     } else {
       const w = clamp(ev.clientX - panel.offsetLeft, 260, Math.max(260, window.innerWidth - 200));
@@ -603,6 +642,19 @@ resizer.addEventListener("pointerdown", (e) => {
     resizer.removeEventListener("pointermove", move);
     resizer.removeEventListener("pointerup", up);
     resizer.removeEventListener("pointercancel", up);
+    if (isMobile()) {
+      if (!moved) {
+        // Tap on the handle: search bar ⇄ list.
+        setSheet(app.dataset.sheet === "peek" ? "half" : "peek");
+      } else {
+        // Snap: very short → search bar only, very tall → full, otherwise keep the dragged height.
+        const h = $("panel").offsetHeight, H = app.clientHeight;
+        if (h < 140) { app.style.removeProperty("--panel-h"); setSheet("peek"); }
+        else if (h > H * 0.8) { app.style.removeProperty("--panel-h"); setSheet("full"); }
+        else { store.set("h", app.style.getPropertyValue("--panel-h")); setSheet("half"); }
+      }
+      return;
+    }
     store.set("w", app.style.getPropertyValue("--panel-w"));
     store.set("h", app.style.getPropertyValue("--panel-h"));
   };
