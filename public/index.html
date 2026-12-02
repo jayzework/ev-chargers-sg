@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>EV Chargers SG</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --text: #17191c; --muted: #4f5660; --line: rgba(20, 25, 30, .12);
+    --accent: #0b7a5c; --avail: #12a150; --occ: #e08a00; --off: #9aa1ab; --err: #c62828;
+    /* Frosted-glass panel: translucent fill + blur so the map shows through */
+    --glass: rgba(255, 255, 255, .62); --glass-soft: rgba(255, 255, 255, .55); --glass-hover: rgba(255, 255, 255, .45);
+    --glass-blur: blur(14px) saturate(1.5);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111315; --panel: #1a1d20; --text: #eceef0; --muted: #b0b6be; --line: rgba(255, 255, 255, .12); --accent: #3ccf9a;
+      --glass: rgba(22, 25, 28, .62); --glass-soft: rgba(40, 44, 49, .55); --glass-hover: rgba(60, 65, 72, .45); }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  /* Map fills the screen; the translucent panel is docked to the left edge over it */
+  .app { --panel-w: 380px; --panel-h: 45%; --gap: 0px; position: relative; height: 100%; overflow: hidden; }
+  .mapwrap { position: absolute; inset: 0; }
+  aside { position: absolute; z-index: 1001; top: 0; left: 0; bottom: 0; width: var(--panel-w);
+    display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden;
+    background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+    border-right: 1px solid var(--line);
+    transition: transform .25s ease; }
+  .app.collapsed aside { transform: translateX(calc(-100% - var(--gap) - 4px)); }
+  .app.dragging { user-select: none; }
+  .app.dragging aside, .app.dragging #toggle { transition: none; }
+  /* Drag handle on the panel's inner edge */
+  .resizer { position: absolute; top: 0; right: 0; width: 8px; height: 100%; cursor: col-resize; z-index: 5; touch-action: none; }
+  .resizer::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 3px; background: transparent; transition: background .15s; }
+  .resizer:hover::after, .app.dragging .resizer::after { background: var(--accent); }
+  /* Collapse / expand tab on the map's edge */
+  #toggle { position: absolute; z-index: 1001; left: calc(var(--panel-w) + var(--gap)); top: 50%; transform: translateY(-50%); width: 22px; height: 56px; padding: 0;
+    display: grid; place-items: center; border-radius: 0 8px 8px 0; border-left: 0;
+    background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+    box-shadow: 2px 0 6px rgba(0,0,0,.15); font-size: 16px; line-height: 1; color: var(--muted); transition: left .25s ease; }
+  .app.collapsed #toggle { left: 0; }
+  #toggle:hover { color: var(--text); }
+  #toggle .arr { display: inline-block; transition: transform .25s; }
+  .app.collapsed #toggle .arr { transform: rotate(180deg); }
+  header { padding: 16px 16px 12px; border-bottom: 1px solid var(--line); }
+  h1 { margin: 0 0 2px; font-size: 18px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 12px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .stat { background: var(--glass-soft); border-radius: 8px; padding: 8px 10px; }
+  .stat b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 11px; color: var(--muted); }
+  .controls { padding: 12px 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; border-bottom: 1px solid var(--line); }
+  .controls input:not([type=checkbox]), .controls select, .controls button { width: 100%; min-width: 0; text-overflow: ellipsis; }
+  input, select, button { font: inherit; color: var(--text); background: var(--glass-soft); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  select option { background: var(--panel); color: var(--text); }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; }
+  label.chk { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; border-color: transparent; }
+  #list { overflow-y: auto; flex: 1; }
+  .item { padding: 12px 16px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .item:hover, .item.active { background: var(--glass-hover); }
+  .item h3 { margin: 0 0 2px; font-size: 14px; }
+  .item .addr { color: var(--muted); font-size: 12px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .chip { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: var(--glass-soft); border: 1px solid var(--line); color: var(--muted); }
+  .chip.avail { color: var(--avail); border-color: currentColor; }
+  .chip.occ { color: var(--occ); border-color: currentColor; }
+  .chip.price { color: var(--text); font-weight: 600; }
+  .chip.dc { color: #2f6fdb; border-color: currentColor; }
+  @media (prefers-color-scheme: dark) { .chip.dc { color: #7aa7ff; } }
+  .chip.park { color: #7a4fd6; border-color: currentColor; }
+  @media (prefers-color-scheme: dark) { .chip.park { color: #b79cff; } }
+  .chip.private { color: #a15c00; border-color: currentColor; font-weight: 600; }
+  @media (prefers-color-scheme: dark) { .chip.private { color: #ffb454; } }
+  .pop .private-note { background: #fff4d6; color: #6b4e00; border-radius: 6px; padding: 5px 8px; font-size: 12px; margin: 4px 0 8px; }
+  .checks { display: grid; gap: 2px; }
+  .pop .park { margin-top: 10px; padding-top: 8px; border-top: 1px solid #ddd; }
+  .pop .park h4 { margin: 0 0 2px; font-size: 13px; }
+  .pop .park .meta { color: #666; font-size: 11px; margin-bottom: 4px; }
+  .pop .park .now { font-size: 13px; margin-bottom: 4px; }
+  .pop tr.cur td { background: #f1ebff; font-weight: 600; }
+  .pop .note { color: #888; font-size: 10px; margin-top: 4px; }
+  .dist { float: right; font-size: 12px; color: var(--muted); }
+  #map { height: 100%; }
+  .grip { display: none; }
+  .msg { padding: 16px; color: var(--muted); }
+  .msg.err { color: var(--err); }
+  .banner { background: #fff4d6; color: #6b4e00; padding: 8px 16px; font-size: 12px; border-bottom: 1px solid var(--line); }
+  .pin { width: 22px; height: 22px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+  .me-dot { position: relative; width: 22px; height: 22px; border-radius: 50%; background: #1a73e8; border: 3px solid #fff;
+    box-shadow: 0 1px 5px rgba(0,0,0,.45); }
+  .me-dot::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; background: rgba(26,115,232,.35);
+    animation: me-pulse 2s ease-out infinite; z-index: -1; }
+  @keyframes me-pulse { from { transform: scale(.5); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .me-dot::after { animation: none; opacity: .4; } }
+  .pin.tesla { border-color: #e31937; box-shadow: 0 0 0 2px #fff, 0 1px 5px rgba(0,0,0,.45); }
+  .pop .tesla-note { color: #e31937; font-size: 12px; font-weight: 600; margin: 2px 0 6px; }
+  /* Settings menu */
+  header { position: relative; }
+  .icon-btn { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; padding: 0; display: grid; place-items: center;
+    font-size: 16px; line-height: 1; border-radius: 8px; color: var(--muted); }
+  .icon-btn:hover, .icon-btn[aria-expanded="true"] { color: var(--text); }
+  .settings { position: absolute; z-index: 10; top: 48px; right: 12px; width: 240px; padding: 12px; border-radius: 10px;
+    background: var(--panel); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0,0,0,.2); }
+  .settings h4 { margin: 0 0 8px; font-size: 13px; }
+  .settings label.chk { color: var(--text); }
+  .settings .hint { color: var(--muted); font-size: 11px; margin: 2px 0 0 22px; }
+  .leaflet-popup-content { margin: 12px 14px; min-width: 240px; }
+  .pop h3 { margin: 0 0 2px; font-size: 14px; }
+  .pop .addr { color: #666; font-size: 12px; margin-bottom: 8px; }
+  .pop table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .pop td, .pop th { padding: 3px 4px; border-bottom: 1px solid #eee; text-align: left; }
+  .pop a { color: #0b7a5c; }
+  @media (max-width: 760px) {
+    /* Docked to the bottom edge on phones */
+    aside { top: auto; right: 0; width: auto; height: var(--panel-h); border-right: 0; border-top: 1px solid var(--line); }
+    .app.collapsed aside { transform: translateY(calc(100% + var(--gap) + 4px)); }
+    .resizer { top: 0; left: 0; right: auto; width: 100%; height: 18px; cursor: row-resize; }
+    .resizer::after { display: none; }
+    .grip { display: block; width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 7px auto 0; }
+    header { padding-top: 18px; }
+    #toggle, .app.collapsed #toggle { left: 50%; top: auto; bottom: calc(var(--panel-h) + var(--gap)); transform: translateX(-50%); width: 56px; height: 22px; border-radius: 8px 8px 0 0;
+      border: 1px solid var(--line); border-bottom: 0; box-shadow: 0 -2px 6px rgba(0,0,0,.15); transition: bottom .25s ease; }
+    .app.collapsed #toggle { bottom: 0; }
+    #toggle .arr { transform: rotate(-90deg); }
+    .app.collapsed #toggle .arr { transform: rotate(90deg); }
+    header .stats { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <aside id="panel">
+    <div class="resizer" id="resizer" title="Drag to resize · double-click to reset" role="separator" aria-orientation="vertical"><div class="grip"></div></div>
+    <header>
+      <h1>⚡ EV Chargers SG</h1>
+      <button id="settingsBtn" class="icon-btn" title="Settings" aria-label="Settings" aria-expanded="false" aria-controls="settings">⚙</button>
+      <div id="settings" class="settings" hidden>
+        <h4>Settings</h4>
+        <label class="chk"><input type="checkbox" id="showTesla" /> Show Tesla chargers</label>
+        <div class="hint">Tesla Superchargers and destination chargers. Malls with other chargers stay visible.</div>
+      </div>
+      <div class="sub" id="updated">Loading LTA DataMall data…</div>
+      <div class="stats">
+        <div class="stat"><b id="s-loc">–</b><span>Locations</span></div>
+        <div class="stat"><b id="s-avail" style="color:var(--avail)">–</b><span>Connectors free</span></div>
+        <div class="stat"><b id="s-total">–</b><span>Connectors total</span></div>
+      </div>
+    </header>
+    <div id="banner"></div>
+    <div class="controls">
+      <input id="q" type="search" placeholder="Search name, address, postal code, operator…" />
+      <select id="op"><option value="">All operators</option></select>
+      <div class="row">
+        <select id="current" aria-label="Current type">
+          <option value="">AC &amp; DC</option>
+          <option value="AC">AC only (slower)</option>
+          <option value="DC">DC only (fast)</option>
+        </select>
+        <select id="sort" aria-label="Sort by">
+          <option value="">Sort: default</option>
+          <option value="price-asc">Price: low → high</option>
+          <option value="price-desc">Price: high → low</option>
+          <option value="avail">Most available</option>
+          <option value="dist">Nearest</option>
+        </select>
+      </div>
+      <div class="row">
+        <div class="checks">
+          <label class="chk"><input type="checkbox" id="onlyAvail" /> Available now</label>
+          <label class="chk" title="Only show chargers matched to a car park (HDB, URA or mall)"><input type="checkbox" id="withParking" /> Has parking info</label>
+        </div>
+        <button id="locate">📍 Near me</button>
+      </div>
+    </div>
+    <div id="list"><div class="msg">Loading…</div></div>
+  </aside>
+  <div class="mapwrap">
+    <div id="map"></div>
+    <button id="toggle" title="Hide panel" aria-label="Hide panel" aria-controls="panel" aria-expanded="true"><span class="arr">‹</span></button>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const map = L.map("map", { zoomControl: false }).setView([1.3521, 103.8198], 12);
+L.control.zoom({ position: "topright" }).addTo(map); // top-left is under the panel
+const POPUP_PAD_TL = [16, 16], POPUP_PAD_BR = [16, 16];
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19, attribution: '&copy; OpenStreetMap contributors · Data: LTA DataMall, URA, HDB',
+}).addTo(map);
+const cluster = L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 45 });
+map.addLayer(cluster);
+
+let raw = [], all = [], markers = new Map(), me = null, meMarker = null;
+// Per-browser preferences (panel size, settings). Storage can be unavailable, so never throw.
+const store = {
+  get(k) { try { return localStorage.getItem("evsg." + k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem("evsg." + k, v); } catch {} },
+};
+
+function colorFor(t) {
+  if (t.available > 0) return "var(--avail)";
+  if (t.occupied > 0) return "var(--occ)";
+  return "var(--off)";
+}
+function icon(loc) {
+  return L.divIcon({ className: "", iconSize: [22, 22], iconAnchor: [11, 11],
+    html: `<div class="pin${loc.tesla ? " tesla" : ""}" style="background:${colorFor(loc.totals)}"></div>` });
+}
+function km(a, b) {
+  const R = 6371, r = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+function fmtPrice(p) {
+  const n = priceNum(p);
+  if (Number.isNaN(n)) return '<span style="color:#888">not listed</span>';
+  return n === 0 ? "Free" : `$${n.toFixed(2)}${p.priceType ? "/" + esc(p.priceType) : ""}`;
+}
+
+const addr = (l) => l.postalCode && !String(l.address).includes(l.postalCode) ? `${l.address} ${l.postalCode}` : l.address;
+
+// --- URA parking rates ------------------------------------------------------
+// Current day type + minutes since midnight in Singapore time (public holidays aren't detected).
+function sgNow() {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Singapore", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date()).map((p) => [p.type, p.value]));
+  const day = parts.weekday === "Sun" ? "sunday" : parts.weekday === "Sat" ? "saturday" : "weekday";
+  return { day, mins: Number(parts.hour) * 60 + Number(parts.minute) };
+}
+// "07.00 AM" → 420
+function toMins(t) {
+  const m = /^(\d{1,2})[.:](\d{2})\s*([AP]M)$/i.exec(String(t).trim());
+  if (!m) return null;
+  let h = Number(m[1]) % 12;
+  if (m[3].toUpperCase() === "PM") h += 12;
+  return h * 60 + Number(m[2]);
+}
+function inBand(b, mins) {
+  const s = toMins(b.start), e = toMins(b.end);
+  if (s === null || e === null) return false;
+  return s < e ? mins >= s && mins < e : mins >= s || mins < e; // overnight bands wrap past midnight
+}
+function currentBand(parking) {
+  if (!parking) return null;
+  const now = sgNow();
+  return parking.bands?.find((b) => inBand(b, now.mins)) || null;
+}
+// Rate in effect right now: { rate, mins, cap } | null
+function currentRate(parking) {
+  const b = currentBand(parking);
+  return b ? b[sgNow().day] : null;
+}
+function fmtRate(r) {
+  if (!r) return '<span style="color:#999">—</span>';
+  if (r.rate === 0) return "Free";
+  return `$${r.rate.toFixed(2)}/${r.mins} min${r.cap ? ` <span style="color:#888">(max $${r.cap.toFixed(2)})</span>` : ""}`;
+}
+const AGENCY = { HDB: "HDB car park", URA: "URA car park", LTA: "Mall / attraction car park" };
+const SOURCE_NOTE = {
+  URA: "Car rates from URA.",
+  HDB: "Estimated from HDB's standard car rates ($0.60/30 min; central area $1.20/30 min Mon–Sat 7am–5pm; night capped at $5).",
+};
+
+function parkingHtml(p) {
+  if (!p) return "";
+  const day = sgNow().day, cur = currentBand(p);
+  const hasRates = p.bands?.length > 0;
+  const rows = hasRates ? p.bands.map((b) => `<tr class="${b === cur ? "cur" : ""}">
+      <td>${esc(b.start)} – ${esc(b.end)}</td><td>${fmtRate(b.weekday)}</td><td>${fmtRate(b.saturday)}</td><td>${fmtRate(b.sunday)}</td></tr>`).join("") : "";
+  const meta = [`${AGENCY[p.agency] || p.agency} ${esc(p.code)}`, `${p.distance} m away`, p.system && esc(p.system), p.capacity && `${p.capacity} lots`, p.carparkType && esc(p.carparkType.toLowerCase())]
+    .filter(Boolean).join(" · ");
+  return `<div class="park">
+    <h4>🅿 Parking · ${esc(p.name)}</h4>
+    <div class="meta">${meta}</div>
+    ${hasRates
+      ? `<div class="now">Rate now: <b>${cur ? fmtRate(cur[day]) : "no short-term parking at this time"}</b></div>
+         <table><tr><th>Time</th><th>Mon–Fri</th><th>Sat</th><th>Sun/PH</th></tr>${rows}</table>`
+      : `<div class="now" style="color:#888">${p.notes?.length ? "" : "Parking rates not available for this car park."}</div>`}
+    ${(p.notes || []).map((n) => `<div class="note" style="color:#b26a00">${esc(n)}</div>`).join("")}
+    ${hasRates ? `<div class="note">${SOURCE_NOTE[p.ratesSource] || ""} Public holidays follow the Sun/PH rate.</div>` : ""}
+  </div>`;
+}
+function parkChip(l) {
+  if (!l.parking) return "";
+  const r = currentRate(l.parking);
+  const label = "🅿 " + (r ? (r.rate === 0 ? "Free parking now" : `$${r.rate.toFixed(2)}/${r.mins}min now`) : AGENCY[l.parking.agency] || "Parking");
+  return `<span class="chip park" title="${esc(AGENCY[l.parking.agency] || "")} ${esc(l.parking.code)}">${esc(label)}</span>`;
+}
+
+const PRIVATE_HINT = "this looks like a condo, so chargers may be for residents only. LTA doesn't say either way; it's a guess from the name.";
+
+function popup(loc) {
+  const rows = loc.points.flatMap((cp) =>
+    (cp.plugs.length ? cp.plugs : [{ type: "—", counts: { [cp.status]: 1 }, connectors: 1 }]).map((p) => `
+      <tr>
+        <td>${esc(p.type)}${p.power ? ` · ${esc(p.power)} kW` : ""}${p.current ? ` <span style="color:#888">${esc(p.current)}</span>` : ""}</td>
+        <td style="color:#12a150">${p.counts?.available || 0}/${p.connectors} free</td>
+        <td>${esc(cp.operator || "")}${cp.position ? `<br><span style="color:#888">${esc(cp.position)}</span>` : ""}</td>
+        <td>${fmtPrice(p)}</td>
+      </tr>`)).join("");
+  const hours = [...new Set(loc.points.map((p) => p.hours).filter(Boolean))].join(", ");
+  return `<div class="pop">
+    <h3>${esc(loc.name)}</h3>
+    ${loc.possiblyPrivate ? `<div class="private-note">🔒 Possibly private: ${PRIVATE_HINT}</div>` : ""}
+    ${loc.tesla ? `<div class="tesla-note">Tesla ${loc.tesla === "Supercharger" ? "Supercharger (DC fast charging)" : "destination charging (AC)"}</div>` : ""}
+    <div class="addr">${esc(addr(loc))}</div>
+    <div style="margin-bottom:6px"><b style="color:#12a150">${loc.totals.available}</b> of ${loc.totals.total} connectors available
+      ${hours ? `<br><span style="color:#666">Hours: ${esc(hours)}</span>` : ""}</div>
+    <table><tr><th>Plug</th><th>Free</th><th>Operator / bay</th><th>Price</th></tr>${rows}</table>
+    ${parkingHtml(loc.parking)}
+    <div style="margin-top:8px"><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${loc.lat},${loc.lng}">Directions ↗</a></div>
+  </div>`;
+}
+
+// Numeric price per unit. Only an explicit "free" price type counts as 0;
+// a 0.0000/kWh price is treated as not listed (looks like missing data in LTA's feed).
+function priceNum(p) {
+  if (String(p.priceType).toLowerCase() === "free") return 0;
+  const n = parseFloat(p.price);
+  return Number.isFinite(n) && n > 0 ? n : NaN;
+}
+
+function filtered() {
+  const q = $("q").value.trim().toLowerCase();
+  const op = $("op").value, cur = $("current").value;
+  const onlyAvail = $("onlyAvail").checked, sort = $("sort").value, withParking = $("withParking").checked;
+  const plugFilter = !!(cur || op);
+
+  const list = [];
+  for (const l of all) {
+    if (withParking && !l.parking) continue;
+    if (q &&![l.name, l.address, l.postalCode, ...l.operators].join(" ").toLowerCase().includes(q)) continue;
+    // Plugs that satisfy every plug-level filter at once (e.g. a DC plug from the chosen operator).
+    const pool = l.points.flatMap((cp) => cp.plugs.filter((p) =>
+      (!cur || p.current === cur) && (!op || cp.operator === op)));
+    if (plugFilter && !pool.length) continue;
+    const free = pool.reduce((n, p) => n + (p.counts?.available || 0), 0);
+    if (onlyAvail && !(plugFilter ? free : l.totals.available)) continue;
+
+    let price = null, priceUnit = "kWh";
+    for (const p of pool) {
+      const n = priceNum(p);
+      if (!Number.isNaN(n) && (price === null || n < price)) { price = n; priceUnit = p.priceType || "kWh"; }
+    }
+    list.push({
+      ...l, price, priceUnit,
+      currents: [...new Set(l.points.flatMap((cp) => cp.plugs.map((p) => p.current)).filter(Boolean))].sort(),
+      d: me ? km(me, l) : null,
+    });
+  }
+
+  // Locations without a listed price always go last.
+  const byPrice = (dir) => (a, b) =>
+    a.price === null ? (b.price === null ? 0 : 1) : b.price === null ? -1 : dir * (a.price - b.price) || (a.d ?? 0) - (b.d ?? 0);
+  if (sort === "price-asc") list.sort(byPrice(1));
+  else if (sort === "price-desc") list.sort(byPrice(-1));
+  else if (sort === "avail") list.sort((a, b) => b.totals.available - a.totals.available);
+  else if (sort === "dist" && me) list.sort((a, b) => a.d - b.d);
+  return list;
+}
+
+function priceChip(l) {
+  if (l.price === null) return "";
+  const label = l.price === 0 ? "Free" : "from $" + l.price.toFixed(2) + "/" + esc(l.priceUnit);
+  return '<span class="chip price">' + label + "</span>";
+}
+
+function render() {
+  const list = filtered();
+  cluster.clearLayers();
+  markers.clear();
+  for (const loc of list) {
+    const m = L.marker([loc.lat, loc.lng], { icon: icon(loc), title: loc.name }).bindPopup(() => popup(loc), { maxWidth: 360, autoPanPaddingTopLeft: POPUP_PAD_TL, autoPanPaddingBottomRight: POPUP_PAD_BR });
+    markers.set(loc.id, m);
+    cluster.addLayer(m);
+  }
+  const shown = list.slice(0, 300);
+  $("list").innerHTML = list.length ? shown.map((l) => `
+    <div class="item" data-id="${esc(l.id)}">
+      ${l.d != null ? `<span class="dist">${l.d.toFixed(1)} km</span>` : ""}
+      <h3>${esc(l.name)}</h3>
+      <div class="addr">${esc(addr(l))}</div>
+      <div class="chips">
+        ${l.possiblyPrivate ? `<span class="chip private" title="${PRIVATE_HINT}">🔒 Possibly private</span>` : ""}        <span class="chip ${l.totals.available ? "avail" : l.totals.occupied ? "occ" : ""}">${l.totals.available}/${l.totals.total} free</span>
+        ${priceChip(l)}
+        ${parkChip(l)}
+        ${l.currents.map((c) => `<span class="chip ${c === "DC" ? "dc" : ""}">${esc(c)}</span>`).join("")}
+        ${l.maxPower ? `<span class="chip">up to ${l.maxPower} kW</span>` : ""}
+        ${l.operators.slice(0, 2).map((o) => `<span class="chip">${esc(o)}</span>`).join("")}
+      </div>
+    </div>`).join("") + (list.length > shown.length ? `<div class="msg">Showing ${shown.length} of ${list.length}. Refine your search to see more.</div>` : "")
+    : `<div class="msg">No chargers match your filters.</div>`;
+}
+
+$("list").addEventListener("click", (e) => {
+  const el = e.target.closest(".item");
+  if (!el) return;
+  const m = markers.get(el.dataset.id);
+  if (!m) return;
+  document.querySelectorAll(".item.active").forEach((x) => x.classList.remove("active"));
+  el.classList.add("active");
+  cluster.zoomToShowLayer(m, () => m.openPopup());
+});
+$("sort").addEventListener("change", () => { if ($("sort").value === "dist" && !me) $("locate").click(); });
+["q", "op", "current", "sort", "onlyAvail", "withParking"].forEach((id) => $(id).addEventListener("input", render));
+
+// --- Your location ----------------------------------------------------------
+// Shown as soon as the browser allows it, and kept up to date while the page is open.
+const meIcon = L.divIcon({ className: "", iconSize: [22, 22], iconAnchor: [11, 11], html: '<div class="me-dot"></div>' });
+let accuracyCircle = null, lastRenderedAt = null, centredOnce = false, wantCentre = false;
+const inSingapore = (p) => p.lat > 1.15 && p.lat < 1.48 && p.lng > 103.6 && p.lng < 104.1;
+
+function onPosition(pos) {
+  me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+  const ll = [me.lat, me.lng], acc = pos.coords.accuracy;
+  if (!meMarker) {
+    meMarker = L.marker(ll, { icon: meIcon, zIndexOffset: 1000, keyboard: false, interactive: true }).addTo(map).bindTooltip("You are here");
+    accuracyCircle = L.circle(ll, { radius: acc, color: "#1a73e8", weight: 1, opacity: .4, fillColor: "#1a73e8", fillOpacity: .08, interactive: false }).addTo(map);
+  } else {
+    meMarker.setLatLng(ll);
+    accuracyCircle.setLatLng(ll).setRadius(acc);
+  }
+  $("locate").textContent = "📍 Near me";
+  // Centre on the first fix (if you're in Singapore) or when "Near me" was pressed.
+  if (wantCentre || (!centredOnce && inSingapore(me))) {
+    map.setView(ll, Math.max(map.getZoom(), 15));
+    centredOnce = true;
+  }
+  if (wantCentre && !$("sort").value) $("sort").value = "dist";
+  wantCentre = false;
+  // Distances only need refreshing after a real move; re-rendering 2,800 markers on every GPS tick is wasteful.
+  if (!lastRenderedAt || km(lastRenderedAt, me) > 0.1) { lastRenderedAt = me; render(); }
+}
+function onPositionError(err) {
+  $("locate").textContent = "📍 Near me";
+  if (wantCentre) alert("Couldn't get your location: " + err.message);
+  wantCentre = false;
+}
+function startTracking() {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.watchPosition(onPosition, onPositionError, { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 });
+}
+startTracking();
+
+$("locate").addEventListener("click", () => {
+  if (!navigator.geolocation) return alert("Geolocation isn't supported in this browser.");
+  if (me) {
+    map.setView([me.lat, me.lng], Math.max(map.getZoom(), 15));
+    if (!$("sort").value) $("sort").value = "dist";
+    render();
+    return;
+  }
+  wantCentre = true;
+  $("locate").textContent = "Locating…";
+  navigator.geolocation.getCurrentPosition(onPosition, onPositionError, { enableHighAccuracy: true, timeout: 20000 });
+});
+
+function fillSelect(sel, values) {
+  const cur = sel.value;
+  sel.length = 1;
+  values.sort().forEach((v) => sel.add(new Option(v, v)));
+  sel.value = values.includes(cur) ? cur : "";
+}
+
+// --- Settings ---------------------------------------------------------------
+const isTeslaCp = (cp) => /TESLA/i.test(cp.operator || "");
+// "Supercharger" if the site has a Tesla DC charger, "Destination" if Tesla AC only, else null.
+function teslaKind(l) {
+  const plugs = l.points.filter(isTeslaCp).flatMap((cp) => cp.plugs);
+  if (!plugs.length) return null;
+  return plugs.some((p) => p.current === "DC") ? "Supercharger" : "Destination";
+}
+// Rebuild a site from a subset of its charge points (totals, operators, plug info all follow).
+function withPoints(l, points) {
+  const totals = { available: 0, occupied: 0, unavailable: 0, unknown: 0, total: 0 };
+  for (const cp of points) {
+    const n = cp.plugs.reduce((s, p) => s + p.connectors, 0);
+    if (n) for (const p of cp.plugs) for (const k of Object.keys(p.counts)) totals[k] += p.counts[k];
+    else totals[cp.status] = (totals[cp.status] || 0) + 1;
+  }
+  totals.total = totals.available + totals.occupied + totals.unavailable + totals.unknown;
+  return {
+    ...l, points, totals,
+    operators: [...new Set(points.map((p) => p.operator).filter(Boolean))],
+    plugTypes: [...new Set(points.flatMap((p) => p.plugs.map((x) => x.type)))],
+    maxPower: Math.max(0, ...points.flatMap((p) => p.plugs.map((x) => parseFloat(x.power) || 0))),
+  };
+}
+const settings = { get showTesla() { return store.get("showTesla") !== "0"; } };
+
+// Apply settings to the raw LTA list, then refresh filters, stats and the map.
+function applySettings() {
+  all = raw.map((l) => {
+    if (settings.showTesla) return { ...l, tesla: teslaKind(l) };
+    const points = l.points.filter((cp) => !isTeslaCp(cp));
+    // Mixed sites (e.g. a mall with SP and Tesla chargers) keep their other chargers.
+    return points.length ? { ...(points.length === l.points.length ? l : withPoints(l, points)), tesla: null } : null;
+  }).filter(Boolean);
+  fillSelect($("op"), [...new Set(all.flatMap((l) => l.operators))]);
+  const sum = (k) => all.reduce((n, l) => n + l.totals[k], 0);
+  $("s-loc").textContent = all.length.toLocaleString();
+  $("s-avail").textContent = sum("available").toLocaleString();
+  $("s-total").textContent = sum("total").toLocaleString();
+  render();
+}
+
+$("showTesla").checked = settings.showTesla;
+$("showTesla").addEventListener("change", (e) => { store.set("showTesla", e.target.checked ? "1" : "0"); applySettings(); });
+$("settingsBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const open = $("settings").hidden;
+  $("settings").hidden = !open;
+  $("settingsBtn").setAttribute("aria-expanded", String(open));
+});
+document.addEventListener("click", (e) => {
+  if (!$("settings").hidden && !e.target.closest("#settings")) { $("settings").hidden = true; $("settingsBtn").setAttribute("aria-expanded", "false"); }
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { $("settings").hidden = true; $("settingsBtn").setAttribute("aria-expanded", "false"); } });
+
+async function load() {
+  try {
+    // Relative path: served by server.js locally, and by GitHub Pages (rebuilt every ~15 min).
+    const res = await fetch("data/chargers.json", { cache: "no-cache" });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    raw = data.locations;
+    $("banner").innerHTML =
+      (data.mock ? `<div class="banner">Demo mode: showing sample data, not live LTA data.</div>` : "") +
+      (data.parking?.errors?.length ? `<div class="banner">Some parking info is unavailable right now (${esc(data.parking.errors.join("; "))}).</div>` : "");
+    const when = new Date(data.updatedAt);
+    const sameDay = when.toDateString() === new Date().toDateString();
+    $("updated").textContent = `Data updated ${sameDay ? "" : when.toLocaleDateString([], { day: "numeric", month: "short" }) + ", "}` +
+      `${when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} (${Math.max(0, Math.round((Date.now() - when) / 60000))} min ago)`;
+    applySettings();
+  } catch (err) {
+    $("updated").textContent = "Couldn't load data";
+    $("list").innerHTML = `<div class="msg err">${esc(err.message)}</div>`;
+  }
+}
+// --- Panel: resize + collapse ---------------------------------------------
+const app = $("app");
+const isMobile = () => matchMedia("(max-width: 760px)").matches;
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+// The panel floats over the map, so keep popups from opening underneath it.
+// Leaflet reads these arrays each time a popup auto-pans, so mutating them is enough.
+function updatePopupPadding() {
+  const open = !app.classList.contains("collapsed"), panel = $("panel");
+  POPUP_PAD_TL[0] = open && !isMobile() ? panel.offsetLeft + panel.offsetWidth + 16 : 16;
+  POPUP_PAD_BR[1] = open && isMobile() ? panel.offsetHeight + 24 : 16;
+}
+addEventListener("resize", updatePopupPadding);
+
+function setCollapsed(c) {
+  app.classList.toggle("collapsed", c);
+  updatePopupPadding();
+  const t = $("toggle");
+  t.title = c ? "Show panel" : "Hide panel";
+  t.setAttribute("aria-label", t.title);
+  t.setAttribute("aria-expanded", String(!c));
+  store.set("collapsed", c ? "1" : "0");
+}
+$("toggle").addEventListener("click", () => setCollapsed(!app.classList.contains("collapsed")));
+if (store.get("w")) app.style.setProperty("--panel-w", store.get("w"));
+if (store.get("h")) app.style.setProperty("--panel-h", store.get("h"));
+setCollapsed(store.get("collapsed") === "1");
+
+const resizer = $("resizer");
+resizer.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  resizer.setPointerCapture(e.pointerId);
+  app.classList.add("dragging");
+  setCollapsed(false);
+  const move = (ev) => {
+    // Measure from the panel's floating edge (it sits a small gap in from the window edge).
+    const panel = $("panel");
+    if (isMobile()) {
+      const bottomGap = window.innerHeight - panel.getBoundingClientRect().bottom;
+      const h = clamp(window.innerHeight - bottomGap - ev.clientY, 120, window.innerHeight - 80);
+      app.style.setProperty("--panel-h", h + "px");
+    } else {
+      const w = clamp(ev.clientX - panel.offsetLeft, 260, Math.max(260, window.innerWidth - 200));
+      app.style.setProperty("--panel-w", w + "px");
+    }
+    updatePopupPadding();
+  };
+  const up = () => {
+    app.classList.remove("dragging");
+    resizer.removeEventListener("pointermove", move);
+    resizer.removeEventListener("pointerup", up);
+    resizer.removeEventListener("pointercancel", up);
+    store.set("w", app.style.getPropertyValue("--panel-w"));
+    store.set("h", app.style.getPropertyValue("--panel-h"));
+  };
+  resizer.addEventListener("pointermove", move);
+  resizer.addEventListener("pointerup", up);
+  resizer.addEventListener("pointercancel", up);
+});
+resizer.addEventListener("dblclick", () => {
+  app.style.removeProperty("--panel-w");
+  app.style.removeProperty("--panel-h");
+  store.set("w", ""); store.set("h", "");
+  updatePopupPadding();
+});
+
+load();
+setInterval(load, 5 * 60 * 1000);
+</script>
+</body>
+</html>

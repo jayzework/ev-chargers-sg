@@ -1,0 +1,50 @@
+# Rebuilds the site with fresh LTA + parking data and deploys it to GitHub Pages.
+# The API keys come from repository secrets (Settings → Secrets and variables → Actions):
+#   LTA_ACCOUNT_KEY   LTA DataMall AccountKey (required)
+#   URA_ACCESS_KEY    URA Data Service AccessKey (optional: URA parking rates)
+name: Build and deploy
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "*/15 * * * *" # every 15 min (GitHub may start scheduled runs a few minutes late)
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deploy at a time; a newer run replaces a queued one.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build site with fresh data
+        run: node build.mjs
+        env:
+          LTA_ACCOUNT_KEY: ${{ secrets.LTA_ACCOUNT_KEY }}
+          URA_ACCESS_KEY: ${{ secrets.URA_ACCESS_KEY }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

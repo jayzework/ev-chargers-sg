@@ -1,0 +1,966 @@
+{
+ "evLocationsData": [
+  {
+   "locationId": "L0",
+   "name": "Jurong Point",
+   "address": "1 Jurong West Central 2",
+   "postalCode": "648886",
+   "latitude": 1.3397,
+   "longitude": 103.7066,
+   "chargingPoints": [
+    {
+     "name": "CP1",
+     "operator": "BlueSG",
+     "operatingHours": "24 hours",
+     "position": "Basement 1",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "CCS2",
+       "powerRating": "50kW",
+       "chargingSpeed": "Fast",
+       "price": "0.68",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "0-0-0",
+         "status": "1"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "CP2",
+     "operator": "Shell Recharge",
+     "operatingHours": "24 hours",
+     "position": "Basement 2",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "Type 2",
+       "powerRating": "7.4kW",
+       "chargingSpeed": "Slow",
+       "price": "0.55",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "0-1-0",
+         "status": "1"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "CP3",
+     "operator": "SP Mobility",
+     "operatingHours": "24 hours",
+     "position": "Basement 3",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "Type 2",
+       "powerRating": "7.4kW",
+       "chargingSpeed": "Slow",
+       "price": "0.55",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "0-2-0",
+         "status": "100"
+        },
+        {
+         "id": "0-2-1",
+         "status": "1"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "locationId": "L1",
+   "name": "VivoCity",
+   "address": "1 HarbourFront Walk",
+   "postalCode": "098585",
+   "latitude": 1.2643,
+   "longitude": 103.8222,
+   "chargingPoints": [
+    {
+     "name": "CP1",
+     "operator": "TotalEnergies",
+     "operatingHours": "24 hours",
+     "position": "Basement 1",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "Type 2",
+       "powerRating": "7.4kW",
+       "chargingSpeed": "Slow",
+       "price": "0.55",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "1-0-0",
+         "status": "1"
+        },
+        {
+         "id": "1-0-1",
+         "status": "1"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "CP2",
+     "operator": "TotalEnergies",
+     "operatingHours": "24 hours",
+     "position": "Basement 2",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "CCS2",
+       "powerRating": "50kW",
+       "chargingSpeed": "Fast",
+       "price": "0.68",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "1-1-0",
+         "status": "100"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "locationId": "L2",
+   "name": "Tampines Mall",
+   "address": "4 Tampines Central 5",
+   "postalCode": "529510",
+   "latitude": 1.3526,
+   "longitude": 103.9447,
+   "chargingPoints": [
+    {
+     "name": "CP1",
+     "operator": "SP Mobility",
+     "operatingHours": "24 hours",
+     "position": "Basement 1",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "CCS2",
+       "powerRating": "50kW",
+       "chargingSpeed": "Fast",
+       "price": "0.68",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "2-0-0",
+         "status": "0"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "locationId": "L3",
+   "name": "Northpoint City",
+   "address": "930 Yishun Ave 2",
+   "postalCode": "769098",
+   "latitude": 1.4296,
+   "longitude": 103.8357,
+   "chargingPoints": [
+    {
+     "name": "CP1",
+     "operator": "TotalEnergies",
+     "operatingHours": "24 hours",
+     "position": "Basement 1",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "CCS2",
+       "powerRating": "50kW",
+       "chargingSpeed": "Fast",
+       "price": "0.68",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "3-0-0",
+         "status": "0"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "CP2",
+     "operator": "SP Mobility",
+     "operatingHours": "24 hours",
+     "position": "Basement 2",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "CCS2",
+       "powerRating": "50kW",
+       "chargingSpeed": "Fast",
+       "price": "0.68",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "3-1-0",
+         "status": "0"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "CP3",
+     "operator": "TotalEnergies",
+     "operatingHours": "24 hours",
+     "position": "Basement 3",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "Type 2",
+       "powerRating": "7.4kW",
+       "chargingSpeed": "Slow",
+       "price": "0.55",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "3-2-0",
+         "status": "1"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "CP4",
+     "operator": "BlueSG",
+     "operatingHours": "24 hours",
+     "position": "Basement 4",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "CCS2",
+       "powerRating": "50kW",
+       "chargingSpeed": "Fast",
+       "price": "0.68",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "3-3-0",
+         "status": "0"
+        },
+        {
+         "id": "3-3-1",
+         "status": "100"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "locationId": "L4",
+   "name": "Suntec City",
+   "address": "3 Temasek Blvd",
+   "postalCode": "038983",
+   "latitude": 1.295,
+   "longitude": 103.859,
+   "chargingPoints": [
+    {
+     "name": "CP1",
+     "operator": "Shell Recharge",
+     "operatingHours": "24 hours",
+     "position": "Basement 1",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "Type 2",
+       "powerRating": "22kW",
+       "chargingSpeed": "Medium",
+       "price": "0.58",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "4-0-0",
+         "status": "1"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "CP2",
+     "operator": "SP Mobility",
+     "operatingHours": "24 hours",
+     "position": "Basement 2",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "CCS2",
+       "powerRating": "50kW",
+       "chargingSpeed": "Fast",
+       "price": "0.68",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "4-1-0",
+         "status": "100"
+        },
+        {
+         "id": "4-1-1",
+         "status": "0"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "CP3",
+     "operator": "Shell Recharge",
+     "operatingHours": "24 hours",
+     "position": "Basement 3",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "CCS2",
+       "powerRating": "150kW",
+       "chargingSpeed": "Fast",
+       "price": "0.72",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "4-2-0",
+         "status": "1"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "CP4",
+     "operator": "Charge+",
+     "operatingHours": "24 hours",
+     "position": "Basement 4",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "CCS2",
+       "powerRating": "150kW",
+       "chargingSpeed": "Fast",
+       "price": "0.72",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "4-3-0",
+         "status": "1"
+        },
+        {
+         "id": "4-3-1",
+         "status": "100"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "locationId": "L5",
+   "name": "Changi Airport T3",
+   "address": "65 Airport Blvd",
+   "postalCode": "819663",
+   "latitude": 1.3557,
+   "longitude": 103.9864,
+   "chargingPoints": [
+    {
+     "name": "CP1",
+     "operator": "SP Mobility",
+     "operatingHours": "24 hours",
+     "position": "Basement 1",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "Type 2",
+       "powerRating": "7.4kW",
+       "chargingSpeed": "Slow",
+       "price": "0.55",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "5-0-0",
+         "status": "0"
+        },
+        {
+         "id": "5-0-1",
+         "status": "0"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "CP2",
+     "operator": "TotalEnergies",
+     "operatingHours": "24 hours",
+     "position": "Basement 2",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "CCS2",
+       "powerRating": "150kW",
+       "chargingSpeed": "Fast",
+       "price": "0.72",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "5-1-0",
+         "status": "1"
+        },
+        {
+         "id": "5-1-1",
+         "status": "1"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "CP3",
+     "operator": "BlueSG",
+     "operatingHours": "24 hours",
+     "position": "Basement 3",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "Type 2",
+       "powerRating": "22kW",
+       "chargingSpeed": "Medium",
+       "price": "0.58",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "5-2-0",
+         "status": "1"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "CP4",
+     "operator": "TotalEnergies",
+     "operatingHours": "24 hours",
+     "position": "Basement 4",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "Type 2",
+       "powerRating": "22kW",
+       "chargingSpeed": "Medium",
+       "price": "0.58",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "5-3-0",
+         "status": "0"
+        },
+        {
+         "id": "5-3-1",
+         "status": "100"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "locationId": "L6",
+   "name": "HDB Ang Mo Kio Blk 709",
+   "address": "709 Ang Mo Kio Ave 8",
+   "postalCode": "560709",
+   "latitude": 1.3718,
+   "longitude": 103.8455,
+   "chargingPoints": [
+    {
+     "name": "CP1",
+     "operator": "BlueSG",
+     "operatingHours": "24 hours",
+     "position": "Basement 1",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "Type 2",
+       "powerRating": "7.4kW",
+       "chargingSpeed": "Slow",
+       "price": "0.55",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "6-0-0",
+         "status": "1"
+        },
+        {
+         "id": "6-0-1",
+         "status": "1"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "CP2",
+     "operator": "SP Mobility",
+     "operatingHours": "24 hours",
+     "position": "Basement 2",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "CCS2",
+       "powerRating": "150kW",
+       "chargingSpeed": "Fast",
+       "price": "0.72",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "6-1-0",
+         "status": "0"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "CP3",
+     "operator": "Charge+",
+     "operatingHours": "24 hours",
+     "position": "Basement 3",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "CCS2",
+       "powerRating": "50kW",
+       "chargingSpeed": "Fast",
+       "price": "0.68",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "6-2-0",
+         "status": "100"
+        },
+        {
+         "id": "6-2-1",
+         "status": "100"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "locationId": "L7",
+   "name": "Bedok Mall",
+   "address": "311 New Upper Changi Rd",
+   "postalCode": "467360",
+   "latitude": 1.3249,
+   "longitude": 103.9295,
+   "chargingPoints": [
+    {
+     "name": "CP1",
+     "operator": "BlueSG",
+     "operatingHours": "24 hours",
+     "position": "Basement 1",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "CCS2",
+       "powerRating": "50kW",
+       "chargingSpeed": "Fast",
+       "price": "0.68",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "7-0-0",
+         "status": "0"
+        },
+        {
+         "id": "7-0-1",
+         "status": "1"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "locationId": "L8",
+   "name": "Woodlands Civic Centre",
+   "address": "900 South Woodlands Dr",
+   "postalCode": "730900",
+   "latitude": 1.4352,
+   "longitude": 103.786,
+   "chargingPoints": [
+    {
+     "name": "CP1",
+     "operator": "BlueSG",
+     "operatingHours": "24 hours",
+     "position": "Basement 1",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "Type 2",
+       "powerRating": "22kW",
+       "chargingSpeed": "Medium",
+       "price": "0.58",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "8-0-0",
+         "status": "100"
+        },
+        {
+         "id": "8-0-1",
+         "status": "1"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "CP2",
+     "operator": "SP Mobility",
+     "operatingHours": "24 hours",
+     "position": "Basement 2",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "CCS2",
+       "powerRating": "50kW",
+       "chargingSpeed": "Fast",
+       "price": "0.68",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "8-1-0",
+         "status": "1"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "CP3",
+     "operator": "Charge+",
+     "operatingHours": "24 hours",
+     "position": "Basement 3",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "CCS2",
+       "powerRating": "50kW",
+       "chargingSpeed": "Fast",
+       "price": "0.68",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "8-2-0",
+         "status": "100"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "CP4",
+     "operator": "Shell Recharge",
+     "operatingHours": "24 hours",
+     "position": "Basement 4",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "CCS2",
+       "powerRating": "50kW",
+       "chargingSpeed": "Fast",
+       "price": "0.68",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "8-3-0",
+         "status": "1"
+        },
+        {
+         "id": "8-3-1",
+         "status": "1"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "locationId": "L9",
+   "name": "Punggol Waterway Point",
+   "address": "83 Punggol Central",
+   "postalCode": "828761",
+   "latitude": 1.4067,
+   "longitude": 103.9022,
+   "chargingPoints": [
+    {
+     "name": "CP1",
+     "operator": "TotalEnergies",
+     "operatingHours": "24 hours",
+     "position": "Basement 1",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "Type 2",
+       "powerRating": "22kW",
+       "chargingSpeed": "Medium",
+       "price": "0.58",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "9-0-0",
+         "status": "1"
+        },
+        {
+         "id": "9-0-1",
+         "status": "1"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "CP2",
+     "operator": "TotalEnergies",
+     "operatingHours": "24 hours",
+     "position": "Basement 2",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "CCS2",
+       "powerRating": "150kW",
+       "chargingSpeed": "Fast",
+       "price": "0.72",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "9-1-0",
+         "status": "100"
+        },
+        {
+         "id": "9-1-1",
+         "status": "100"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "CP3",
+     "operator": "SP Mobility",
+     "operatingHours": "24 hours",
+     "position": "Basement 3",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "CCS2",
+       "powerRating": "150kW",
+       "chargingSpeed": "Fast",
+       "price": "0.72",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "9-2-0",
+         "status": "100"
+        },
+        {
+         "id": "9-2-1",
+         "status": "1"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "CP4",
+     "operator": "SP Mobility",
+     "operatingHours": "24 hours",
+     "position": "Basement 4",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "CCS2",
+       "powerRating": "50kW",
+       "chargingSpeed": "Fast",
+       "price": "0.68",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "9-3-0",
+         "status": "100"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "locationId": "L10",
+   "name": "Clementi Mall",
+   "address": "3155 Commonwealth Ave W",
+   "postalCode": "129588",
+   "latitude": 1.315,
+   "longitude": 103.7645,
+   "chargingPoints": [
+    {
+     "name": "CP1",
+     "operator": "Shell Recharge",
+     "operatingHours": "24 hours",
+     "position": "Basement 1",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "Type 2",
+       "powerRating": "7.4kW",
+       "chargingSpeed": "Slow",
+       "price": "0.55",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "10-0-0",
+         "status": "1"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "CP2",
+     "operator": "TotalEnergies",
+     "operatingHours": "24 hours",
+     "position": "Basement 2",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "Type 2",
+       "powerRating": "7.4kW",
+       "chargingSpeed": "Slow",
+       "price": "0.55",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "10-1-0",
+         "status": "1"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "locationId": "L11",
+   "name": "Marina Bay Sands",
+   "address": "10 Bayfront Ave",
+   "postalCode": "018956",
+   "latitude": 1.2834,
+   "longitude": 103.8607,
+   "chargingPoints": [
+    {
+     "name": "CP1",
+     "operator": "SP Mobility",
+     "operatingHours": "24 hours",
+     "position": "Basement 1",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "Type 2",
+       "powerRating": "7.4kW",
+       "chargingSpeed": "Slow",
+       "price": "0.55",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "11-0-0",
+         "status": "100"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "CP2",
+     "operator": "Shell Recharge",
+     "operatingHours": "24 hours",
+     "position": "Basement 2",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "CCS2",
+       "powerRating": "50kW",
+       "chargingSpeed": "Fast",
+       "price": "0.68",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "11-1-0",
+         "status": "0"
+        },
+        {
+         "id": "11-1-1",
+         "status": "100"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "CP3",
+     "operator": "SP Mobility",
+     "operatingHours": "24 hours",
+     "position": "Basement 3",
+     "status": "1",
+     "plugTypes": [
+      {
+       "plugType": "Type 2",
+       "powerRating": "7.4kW",
+       "chargingSpeed": "Slow",
+       "price": "0.55",
+       "priceType": "per kWh",
+       "evIds": [
+        {
+         "id": "11-2-0",
+         "status": "100"
+        },
+        {
+         "id": "11-2-1",
+         "status": "100"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
