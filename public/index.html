@@ -736,9 +736,13 @@ function updatePopupPadding() {
 addEventListener("resize", updatePopupPadding);
 
 // --- Phone bottom sheet: peek (search bar only) / half / full ----------------
-function setSheet(state) {
+// `chosen` = the person picked this height themselves (drag or handle tap). Only those are
+// remembered as "the height to reopen to"; automatic changes (search opening full, tapping a
+// result, tapping the map) don't overwrite it.
+function setSheet(state, chosen = false) {
   app.dataset.sheet = state;
   store.set("sheet", state);
+  if (chosen && state !== "peek") store.set("sheetOpen", state);
   $("resizer").setAttribute("aria-label", state === "peek" ? "Show list" : "Minimise list");
   // Wait for the height transition before measuring.
   setTimeout(updatePopupPadding, 300);
@@ -784,6 +788,8 @@ resizer.addEventListener("pointerdown", (e) => {
   app.classList.add("dragging");
   if (!isMobile()) setCollapsed(false);
   const startY = e.clientY;
+  // Your saved half height, so a drag that ends at "search bar only" or "full" doesn't overwrite it.
+  const savedH = store.get("h") || "";
   let moved = false;
   const move = (ev) => {
     const panel = $("panel");
@@ -805,15 +811,17 @@ resizer.addEventListener("pointerdown", (e) => {
     resizer.removeEventListener("pointerup", up);
     resizer.removeEventListener("pointercancel", up);
     if (isMobile()) {
+      const restoreSavedH = () => savedH ? app.style.setProperty("--panel-h", savedH) : app.style.removeProperty("--panel-h");
       if (!moved) {
-        // Tap on the handle: search bar ⇄ list.
-        setSheet(app.dataset.sheet === "peek" ? "half" : "peek");
+        // Tap on the handle: search bar ⇄ the height you last chose (half at your size, or full).
+        if (app.dataset.sheet === "peek") setSheet(store.get("sheetOpen") === "full" ? "full" : "half", true);
+        else setSheet("peek", true);
       } else {
         // Snap: very short → search bar only, very tall → full, otherwise keep the dragged height.
         const h = $("panel").offsetHeight, H = app.clientHeight;
-        if (h < 140) { app.style.removeProperty("--panel-h"); setSheet("peek"); }
-        else if (h > H * 0.8) { app.style.removeProperty("--panel-h"); setSheet("full"); }
-        else { store.set("h", app.style.getPropertyValue("--panel-h")); setSheet("half"); }
+        if (h < 140) { restoreSavedH(); setSheet("peek", true); }
+        else if (h > H * 0.8) { restoreSavedH(); setSheet("full", true); }
+        else { store.set("h", app.style.getPropertyValue("--panel-h")); setSheet("half", true); }
       }
       return;
     }
