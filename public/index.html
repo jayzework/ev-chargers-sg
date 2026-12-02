@@ -132,7 +132,10 @@
   .settings h4 { margin: 0 0 8px; font-size: 12px; }
   .settings label.chk { color: var(--text); }
   .settings .hint { color: var(--muted); font-size: 10px; margin: 2px 0 0 22px; }
-  .leaflet-popup-content { margin: 12px 14px; min-width: min(240px, calc(100vw - 76px)); }
+  /* Never taller than the free space on screen (set in updatePopupPadding); longer content scrolls inside.
+     A taller popup pushed its own pin off-screen, and the clustering then removed the pin and closed the popup. */
+  .leaflet-popup-content { margin: 12px 14px; min-width: min(240px, calc(100vw - 76px));
+    max-height: var(--popup-max-h, 60vh); overflow-y: auto; overscroll-behavior: contain; }
   .pop h3 { margin: 0 0 2px; font-size: 13px; }
   .pop .addr { color: #666; font-size: 11px; margin-bottom: 8px; }
   .pop table { width: 100%; border-collapse: collapse; font-size: 11px; }
@@ -339,15 +342,32 @@ function parkChip(l) {
 
 const PRIVATE_HINT = "this looks like a condo, so chargers may be for residents only. LTA doesn't say either way; it's a guess from the name.";
 
+// Merge identical chargers (same plug, power, operator and price) into one row,
+// e.g. six "Type 2 · 22 kW · SP · $0.70" bays → "5/6 free, bays L3A 78, 79, 81 …".
+function groupedPlugs(loc) {
+  const groups = new Map();
+  for (const cp of loc.points) {
+    const plugs = cp.plugs.length ? cp.plugs : [{ type: "—", counts: { [cp.status]: 1 }, connectors: 1 }];
+    for (const p of plugs) {
+      const key = [p.type, p.power, p.current, cp.operator, p.price, p.priceType].join("|");
+      const g = groups.get(key) || { p, operator: cp.operator, free: 0, total: 0, bays: [] };
+      g.free += p.counts?.available || 0;
+      g.total += p.connectors || 0;
+      if (cp.position && !g.bays.includes(cp.position)) g.bays.push(cp.position);
+      groups.set(key, g);
+    }
+  }
+  return [...groups.values()];
+}
+
 function popup(loc) {
-  const rows = loc.points.flatMap((cp) =>
-    (cp.plugs.length ? cp.plugs : [{ type: "—", counts: { [cp.status]: 1 }, connectors: 1 }]).map((p) => `
+  const rows = groupedPlugs(loc).map(({ p, operator, free, total, bays }) => `
       <tr>
         <td>${esc(p.type)}${p.power ? ` · ${esc(p.power)} kW` : ""}${p.current ? ` <span style="color:#888">${esc(p.current)}</span>` : ""}</td>
-        <td style="color:#12a150">${p.counts?.available || 0}/${p.connectors} free</td>
-        <td>${esc(cp.operator || "")}${cp.position ? `<br><span style="color:#888">${esc(cp.position)}</span>` : ""}</td>
+        <td style="color:${free ? "#12a150" : "#c62828"}">${free}/${total} free</td>
+        <td>${esc(operator || "")}${bays.length ? `<br><span style="color:#888">${bays.length > 1 ? "Bays" : "Bay"} ${esc(bays.join(", "))}</span>` : ""}</td>
         <td>${fmtPrice(p)}</td>
-      </tr>`)).join("");
+      </tr>`).join("");
   const hours = [...new Set(loc.points.map((p) => p.hours).filter(Boolean))].join(", ");
   return `<div class="pop">
     <h3>${esc(loc.name)}</h3>
@@ -709,6 +729,9 @@ function updatePopupPadding() {
     POPUP_PAD_BR[0] = 16;
     POPUP_PAD_BR[1] = 16;
   }
+  // Room left for a popup between the paddings, minus its tip and inner margins.
+  const room = app.clientHeight - POPUP_PAD_TL[1] - POPUP_PAD_BR[1] - 60;
+  app.style.setProperty("--popup-max-h", Math.max(160, room) + "px");
 }
 addEventListener("resize", updatePopupPadding);
 
