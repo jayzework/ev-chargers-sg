@@ -47,7 +47,9 @@ PORT=3000
 ## Features
 
 - Clustered map pins: green (free connectors), amber (all in use), grey (offline); Tesla sites have a red outline
-- Your location (blue dot) and "Near me" sorting
+- Your location (blue dot); a locate button on the map recentres on you
+- Search any address or postal code (OpenStreetMap Nominatim) to see chargers near it
+- Popup: drive time from you or the searched address (OSRM, typical time without traffic), Google Maps / Waze / Apple Maps buttons, and a "Look up parking rates" Google search when there are no official rates
 - Search by name, address, postal code or operator; filter by operator, AC/DC, available now, has parking info
 - Sort by charging price, availability or distance
 - Parking: estimated HDB rates, URA rates (only when the charger is within 10 m of the URA car park), mall car parks identified without rates

@@ -103,6 +103,29 @@
     animation: me-pulse 2s ease-out infinite; z-index: -1; }
   @keyframes me-pulse { from { transform: scale(.5); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .me-dot::after { animation: none; opacity: .4; } }
+  /* Locate button on the map (under the zoom buttons) */
+  .locate-bar button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 4px;
+    background: #fff; color: #333; cursor: pointer; }
+  .locate-bar button:hover { background: #f4f4f4; color: #1a73e8; }
+  .locate-bar button.busy svg { animation: me-pulse 1s ease-in-out infinite alternate; color: #1a73e8; }
+  .toast { position: absolute; z-index: 1002; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+    max-width: min(90%, 360px); padding: 8px 12px; border-radius: 8px; background: rgba(20, 22, 25, .9); color: #fff; font-size: 12px; text-align: center; }
+  /* Popup: drive time, parking lookup and direction buttons */
+  .pop .drive { display: grid; gap: 1px; margin: 0 0 8px; padding: 7px 9px; border-radius: 8px; background: #eef4ff; color: #1d3b6e; font-size: 12px; }
+  .pop .drive span { color: #5b6b85; font-size: 10px; }
+  .pop .drive.muted { background: #f3f4f6; color: #666; }
+  .pop .park-lookup { margin-top: 8px; display: grid; gap: 6px; }
+  .pop .nav { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .pop .nav a.nav-btn { flex: 1 1 auto; }
+  .pop .nav a.nav-btn.primary { flex: 1 1 100%; }
+  .pop a.nav-btn { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 6px 8px;
+    border-radius: 8px; border: 1px solid #d7dbe0; background: #fff; color: #1f2328; font-weight: 600; font-size: 12px;
+    text-decoration: none; text-align: center; line-height: 1.2; }
+  .pop a.nav-btn:hover { background: #f4f6f8; }
+  .pop a.nav-btn.primary { background: #1a73e8; border-color: #1a73e8; color: #fff; }
+  .pop a.nav-btn.primary:hover { background: #1765cc; }
+  .pop a.nav-btn.ghost { justify-self: start; min-height: 32px; font-weight: 500; color: #1a73e8; border-color: #cfe0fb; background: #f5f9ff; }
+  .checks-row { display: flex; flex-wrap: wrap; gap: 4px 16px; }
   /* Address search */
   .place-find, .place-item { display: grid; gap: 2px; width: 100%; text-align: left; border: 0; border-radius: 0;
     border-bottom: 1px solid var(--line); background: transparent; padding: 10px 16px; cursor: pointer; }
@@ -134,7 +157,7 @@
   .settings .hint { color: var(--muted); font-size: 10px; margin: 2px 0 0 22px; }
   /* Never taller than the free space on screen (set in updatePopupPadding); longer content scrolls inside.
      A taller popup pushed its own pin off-screen, and the clustering then removed the pin and closed the popup. */
-  .leaflet-popup-content { margin: 12px 14px; min-width: min(240px, calc(100vw - 76px));
+  .leaflet-popup-content { margin: 12px 14px; min-width: min(240px, calc(100vw - 76px)); max-width: calc(100vw - 104px);
     max-height: var(--popup-max-h, 60vh); overflow-y: auto; overscroll-behavior: contain; }
   .pop h3 { margin: 0 0 2px; font-size: 13px; }
   .pop .addr { color: #666; font-size: 11px; margin-bottom: 8px; }
@@ -206,12 +229,9 @@
           <option value="dist">Nearest</option>
         </select>
       </div>
-      <div class="row">
-        <div class="checks">
-          <label class="chk"><input type="checkbox" id="onlyAvail" /> Available now</label>
-          <label class="chk" title="Only show chargers matched to a car park (HDB, URA or mall)"><input type="checkbox" id="withParking" /> Has parking info</label>
-        </div>
-        <button id="locate">📍 Near me</button>
+      <div class="checks-row">
+        <label class="chk"><input type="checkbox" id="onlyAvail" /> Available now</label>
+        <label class="chk" title="Only show chargers matched to a car park (HDB, URA or mall)"><input type="checkbox" id="withParking" /> Has parking info</label>
       </div>
     </div>
     <div id="list"><div class="msg">Loading…</div></div>
@@ -230,6 +250,19 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 
 const map = L.map("map", { zoomControl: false }).setView([1.3521, 103.8198], 12);
 L.control.zoom({ position: "topright" }).addTo(map); // top-left is under the panel
+// "Near me" lives on the map, under the zoom buttons, so it's always one tap away.
+const LocateControl = L.Control.extend({
+  options: { position: "topright" },
+  onAdd() {
+    const bar = L.DomUtil.create("div", "leaflet-bar locate-bar");
+    bar.innerHTML = `<button id="locate" type="button" title="Centre on my location" aria-label="Centre on my location">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>`;
+    L.DomEvent.disableClickPropagation(bar);
+    return bar;
+  },
+});
+new LocateControl().addTo(map);
 const POPUP_PAD_TL = [16, 16], POPUP_PAD_BR = [16, 16];
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19, attribution: '&copy; OpenStreetMap contributors · Data: LTA DataMall, URA, HDB',
@@ -328,7 +361,7 @@ function parkingHtml(p) {
     ${hasRates
       ? `<div class="now">Rate now: <b>${cur ? fmtRate(cur[day]) : "no short-term parking at this time"}</b></div>
          <table><tr><th>Time</th><th>Mon–Fri</th><th>Sat</th><th>Sun/PH</th></tr>${rows}</table>`
-      : `<div class="now" style="color:#888">${p.notes?.length ? "" : "Parking rates not available for this car park."}</div>`}
+      : `<div class="now" style="color:#888">${p.notes?.length ? "" : "No official parking rates for this car park."}</div>`}
     ${(p.notes || []).map((n) => `<div class="note" style="color:#b26a00">${esc(n)}</div>`).join("")}
     ${hasRates ? `<div class="note">${SOURCE_NOTE[p.ratesSource] || ""} Public holidays follow the Sun/PH rate.</div>` : ""}
   </div>`;
@@ -376,9 +409,76 @@ function popup(loc) {
     <div class="addr">${esc(addr(loc))}</div>
     <div style="margin-bottom:6px"><b style="color:#12a150">${loc.totals.available}</b> of ${loc.totals.total} connectors available
       ${hours ? `<br><span style="color:#666">Hours: ${esc(hours)}</span>` : ""}</div>
+    ${driveHtml(loc)}
     <table><tr><th>Plug</th><th>Free</th><th>Operator / bay</th><th>Price</th></tr>${rows}</table>
     ${parkingHtml(loc.parking)}
-    <div style="margin-top:8px"><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${loc.lat},${loc.lng}">Directions ↗</a></div>
+    ${parkingLookupHtml(loc)}
+    ${navButtonsHtml(loc)}
+  </div>`;
+}
+
+// --- Drive time --------------------------------------------------------------
+// From your location (or a searched address) to the charger, using the free OSRM routing
+// service on OpenStreetMap roads. Typical driving time; no live traffic.
+const drive = { cache: new Map(), lastAt: 0, inflight: new Set() };
+const driveKey = (o, loc) => `${o.lat.toFixed(3)},${o.lng.toFixed(3)}>${loc.id}`;
+const fmtMin = (m) => (m < 60 ? `${Math.max(1, Math.round(m))} min` : `${Math.floor(m / 60)} h ${Math.round(m % 60)} min`);
+function driveHtml(loc) {
+  const o = origin();
+  if (!o) return `<div class="drive muted">🚗 Allow location, or search an address, to see the drive time.</div>`;
+  const from = place ? `from ${esc(place.name)}` : "from you";
+  const v = drive.cache.get(driveKey(o, loc));
+  if (!v) return `<div class="drive muted">🚗 Working out drive time ${from}…</div>`;
+  if (v.error) return `<div class="drive muted">🚗 Drive time isn't available right now.</div>`;
+  return `<div class="drive"><div>🚗 <b>About ${fmtMin(v.min)}</b> drive · ${v.km.toFixed(1)} km ${from}</div><span>Typical time without traffic</span></div>`;
+}
+async function fetchDrive(loc, popupRef) {
+  const o = origin();
+  if (!o) return;
+  const key = driveKey(o, loc);
+  if (drive.cache.has(key) || drive.inflight.has(key)) return;
+  drive.inflight.add(key);
+  try {
+    // The public OSRM server asks for no more than about one request a second.
+    const wait = 1000 - (Date.now() - drive.lastAt);
+    if (wait > 0) await sleepMs(wait);
+    drive.lastAt = Date.now();
+    const url = `https://router.project-osrm.org/route/v1/driving/${o.lng},${o.lat};${loc.lng},${loc.lat}?overview=false`;
+    const res = await fetch(url);
+    const data = await res.json();
+    const r = data.routes?.[0];
+    drive.cache.set(key, r ? { min: r.duration / 60, km: r.distance / 1000 } : { error: true });
+  } catch {
+    drive.cache.set(key, { error: true });
+  } finally {
+    drive.inflight.delete(key);
+  }
+  if (popupRef.isOpen()) popupRef.update();
+}
+
+// --- Directions ----------------------------------------------------------------
+function navButtonsHtml(loc) {
+  const dest = `${loc.lat},${loc.lng}`;
+  const from = place ? `&origin=${place.lat},${place.lng}` : "";
+  const google = `https://www.google.com/maps/dir/?api=1&destination=${dest}${from}&travelmode=driving`;
+  const waze = `https://waze.com/ul?ll=${dest}&navigate=yes`;
+  const apple = `https://maps.apple.com/?daddr=${dest}&dirflg=d${place ? `&saddr=${place.lat},${place.lng}` : ""}`;
+  const arrow = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor"><path d="M21.7 11.3 12.7 2.3a1 1 0 0 0-1.4 0l-9 9a1 1 0 0 0 0 1.4l9 9a1 1 0 0 0 1.4 0l9-9a1 1 0 0 0 0-1.4ZM14 14.5V12h-4v3H8v-4a1 1 0 0 1 1-1h5V7.5l3.5 3.5Z"/></svg>';
+  return `<div class="nav">
+    <a class="nav-btn primary" target="_blank" rel="noopener" href="${google}">${arrow}<span>Directions</span></a>
+    <a class="nav-btn" target="_blank" rel="noopener" href="${waze}">Waze</a>
+    <a class="nav-btn" target="_blank" rel="noopener" href="${apple}">Apple Maps</a>
+  </div>`;
+}
+
+// --- Parking lookup when we have no rates --------------------------------------
+function parkingLookupHtml(loc) {
+  if (loc.parking?.bands?.length) return "";
+  const where = loc.parking?.name || loc.name;
+  const q = `${where} ${loc.postalCode || ""} car park parking rates`.replace(/\s+/g, " ").trim();
+  return `<div class="park-lookup">
+    ${loc.parking ? "" : `<div class="now" style="color:#888">🅿 No official parking rates for this location.</div>`}
+    <a class="nav-btn ghost" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(q)}">🔎 Look up parking rates</a>
   </div>`;
 }
 
@@ -441,6 +541,8 @@ function render() {
   markers.clear();
   for (const loc of list) {
     const m = L.marker([loc.lat, loc.lng], { icon: icon(loc), title: loc.name }).bindPopup(() => popup(loc), { maxWidth: Math.min(360, innerWidth - 90), autoPanPaddingTopLeft: POPUP_PAD_TL, autoPanPaddingBottomRight: POPUP_PAD_BR });
+    // Drive time is only looked up when a popup is actually opened.
+    m.on("popupopen", () => fetchDrive(loc, m.getPopup()));
     markers.set(loc.id, m);
     cluster.addLayer(m);
   }
@@ -587,7 +689,7 @@ function onPosition(pos) {
     meMarker.setLatLng(ll);
     accuracyCircle.setLatLng(ll).setRadius(acc);
   }
-  $("locate").textContent = "📍 Near me";
+  $("locate").classList.remove("busy");
   // Centre on the first fix (if you're in Singapore) or when "Near me" was pressed,
   // but not while you're looking around a searched address.
   if (wantCentre || (!centredOnce && !place && inSingapore(me))) {
@@ -601,9 +703,17 @@ function onPosition(pos) {
   if (!place && (!lastRenderedAt || km(lastRenderedAt, me) > 0.1)) { lastRenderedAt = me; render(); }
 }
 function onPositionError(err) {
-  $("locate").textContent = "📍 Near me";
-  if (wantCentre) alert("Couldn't get your location: " + err.message);
+  $("locate").classList.remove("busy");
+  if (wantCentre) showToast("Couldn't get your location. Check that location access is allowed for this site.");
   wantCentre = false;
+}
+// Small message at the top of the map (alert() is blocked or annoying on phones).
+function showToast(text) {
+  let t = document.querySelector(".toast");
+  if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); document.querySelector(".mapwrap").appendChild(t); }
+  t.textContent = text; t.hidden = false;
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => { t.hidden = true; }, 4000);
 }
 function startTracking() {
   if (!navigator.geolocation) return;
@@ -614,7 +724,7 @@ startTracking();
 $("locate").addEventListener("click", () => {
   // "Near me" means your real location again, not a searched address.
   if (place) { place = null; if (placeMarker) { placeMarker.remove(); placeMarker = null; } $("placePill").hidden = true; }
-  if (!navigator.geolocation) return alert("Geolocation isn't supported in this browser.");
+  if (!navigator.geolocation) return showToast("This browser can't share your location.");
   if (me) {
     map.setView([me.lat, me.lng], Math.max(map.getZoom(), 15));
     if (!$("sort").value) $("sort").value = "dist";
@@ -622,7 +732,7 @@ $("locate").addEventListener("click", () => {
     return;
   }
   wantCentre = true;
-  $("locate").textContent = "Locating…";
+  $("locate").classList.add("busy");
   navigator.geolocation.getCurrentPosition(onPosition, onPositionError, { enableHighAccuracy: true, timeout: 20000 });
 });
 
