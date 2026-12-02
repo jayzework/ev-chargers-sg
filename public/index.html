@@ -112,7 +112,10 @@
   .place-pill { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; border-radius: 999px; min-width: 0;
     border: 1px solid #7a4fd6; color: var(--text); background: var(--glass-soft); font-size: 12px; }
   .place-pill b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .controls .place-pill button { width: 24px; height: 24px; padding: 0; border-radius: 50%; flex: none; line-height: 1; }
+  .controls .place-pill button { width: 30px; height: 30px; padding: 0; border-radius: 50%; flex: none; line-height: 1; font-size: 14px; touch-action: manipulation; }
+  .place-pill { position: relative; }
+  /* Invisible extra tap area around the ✕ for fingers */
+  .controls .place-pill button::before { content: ""; position: absolute; inset: -8px; }
   .place-dot { width: 30px; height: 30px; display: grid; place-items: center; font-size: 15px; border-radius: 50%;
     background: #fff; border: 3px solid #7a4fd6; box-shadow: 0 1px 6px rgba(0,0,0,.45); }
   .pin.tesla { border-color: #e31937; box-shadow: 0 0 0 2px #fff, 0 1px 5px rgba(0,0,0,.45); }
@@ -511,12 +514,20 @@ function setPlace(r) {
   $("list").scrollTop = 0;
 }
 function clearPlace() {
+  if (!place) return;
   place = null;
   if (placeMarker) { placeMarker.remove(); placeMarker = null; }
   $("placePill").hidden = true;
   if ($("sort").value === "dist" && !me) $("sort").value = "";
+  // Visible feedback: go back to your location, or to the whole of Singapore.
+  if (me) map.setView([me.lat, me.lng], Math.max(map.getZoom(), 15));
+  else map.setView([1.3521, 103.8198], 12);
   render();
+  $("list").scrollTop = 0;
 }
+// React on touch-down: on a phone, a tap that first closes the keyboard moves the layout,
+// so a normal click would land where the button used to be.
+$("placeClear").addEventListener("pointerdown", (e) => { e.preventDefault(); clearPlace(); });
 $("placeClear").addEventListener("click", clearPlace);
 
 $("list").addEventListener("click", (e) => {
@@ -535,6 +546,8 @@ $("list").addEventListener("click", (e) => {
 });
 $("sort").addEventListener("change", () => { if ($("sort").value === "dist" && !origin()) $("locate").click(); });
 ["q", "op", "current", "sort", "onlyAvail", "withParking"].forEach((id) => $(id).addEventListener("input", render));
+// Safari's built-in ✕ in the search box may only fire "search", not "input".
+$("q").addEventListener("search", render);
 
 // --- Your location ----------------------------------------------------------
 // Shown as soon as the browser allows it, and kept up to date while the page is open.
