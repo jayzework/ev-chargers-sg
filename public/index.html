@@ -101,6 +101,20 @@
     animation: me-pulse 2s ease-out infinite; z-index: -1; }
   @keyframes me-pulse { from { transform: scale(.5); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .me-dot::after { animation: none; opacity: .4; } }
+  /* Address search */
+  .place-find, .place-item { display: grid; gap: 2px; width: 100%; text-align: left; border: 0; border-radius: 0;
+    border-bottom: 1px solid var(--line); background: transparent; padding: 10px 16px; cursor: pointer; }
+  .place-find { color: var(--accent); font-weight: 600; }
+  .place-find span, .place-item span { color: var(--muted); font-weight: 400; font-size: 11px; }
+  .place-find:hover, .place-item:hover { background: var(--glass-hover); }
+  .places-h { padding: 8px 16px 0; font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .places-note, .place-msg { padding: 8px 16px; font-size: 11px; color: var(--muted); border-bottom: 1px solid var(--line); }
+  .place-pill { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; border-radius: 999px; min-width: 0;
+    border: 1px solid #7a4fd6; color: var(--text); background: var(--glass-soft); font-size: 12px; }
+  .place-pill b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .controls .place-pill button { width: 24px; height: 24px; padding: 0; border-radius: 50%; flex: none; line-height: 1; }
+  .place-dot { width: 30px; height: 30px; display: grid; place-items: center; font-size: 15px; border-radius: 50%;
+    background: #fff; border: 3px solid #7a4fd6; box-shadow: 0 1px 6px rgba(0,0,0,.45); }
   .pin.tesla { border-color: #e31937; box-shadow: 0 0 0 2px #fff, 0 1px 5px rgba(0,0,0,.45); }
   .pop .tesla-note { color: #e31937; font-size: 11px; font-weight: 600; margin: 2px 0 6px; }
   /* Settings menu */
@@ -167,7 +181,8 @@
     </header>
     <div id="banner"></div>
     <div class="controls">
-      <input id="q" type="search" placeholder="Search name, address, postal code, operator…" />
+      <input id="q" type="search" enterkeyhint="search" placeholder="Search chargers, or any address / postal code…" />
+      <div id="placePill" class="place-pill" hidden>🏠 Near <b id="placeName"></b><button id="placeClear" type="button" aria-label="Stop measuring from this address">✕</button></div>
       <select id="op"><option value="">All operators</option></select>
       <div class="row">
         <select id="current" aria-label="Current type">
@@ -215,6 +230,9 @@ const cluster = L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRad
 map.addLayer(cluster);
 
 let raw = [], all = [], markers = new Map(), me = null, meMarker = null;
+// A searched address (e.g. your home) overrides GPS as the point distances are measured from.
+let place = null, placeMarker = null;
+const origin = () => place || me;
 // Per-browser preferences (panel size, settings). Storage can be unavailable, so never throw.
 const store = {
   get(k) { try { return localStorage.getItem("evsg." + k); } catch { return null; } },
@@ -372,7 +390,7 @@ function filtered() {
     list.push({
       ...l, price, priceUnit,
       currents: [...new Set(l.points.flatMap((cp) => cp.plugs.map((p) => p.current)).filter(Boolean))].sort(),
-      d: me ? km(me, l) : null,
+      d: origin() ? km(origin(), l) : null,
     });
   }
 
@@ -382,7 +400,7 @@ function filtered() {
   if (sort === "price-asc") list.sort(byPrice(1));
   else if (sort === "price-desc") list.sort(byPrice(-1));
   else if (sort === "avail") list.sort((a, b) => b.totals.available - a.totals.available);
-  else if (sort === "dist" && me) list.sort((a, b) => a.d - b.d);
+  else if (sort === "dist" && origin()) list.sort((a, b) => a.d - b.d);
   return list;
 }
 
@@ -402,7 +420,7 @@ function render() {
     cluster.addLayer(m);
   }
   const shown = list.slice(0, 300);
-  $("list").innerHTML = list.length ? shown.map((l) => `
+  $("list").innerHTML = placesHtml() + (list.length ? shown.map((l) => `
     <div class="item" data-id="${esc(l.id)}">
       ${l.d != null ? `<span class="dist">${l.d.toFixed(1)} km</span>` : ""}
       <h3>${esc(l.name)}</h3>
@@ -416,10 +434,95 @@ function render() {
         ${l.operators.slice(0, 2).map((o) => `<span class="chip">${esc(o)}</span>`).join("")}
       </div>
     </div>`).join("") + (list.length > shown.length ? `<div class="msg">Showing ${shown.length} of ${list.length}. Refine your search to see more.</div>` : "")
-    : `<div class="msg">No chargers match your filters.</div>`;
+    : `<div class="msg">No chargers match your filters.</div>`);
 }
 
+// --- Address search (e.g. your home) -----------------------------------------
+// Uses OpenStreetMap's Nominatim. Its usage policy allows at most 1 request a second and
+// no search-as-you-type, so a lookup only runs on Enter or when "Find address" is tapped.
+const geo = { query: "", status: "idle", results: [], cache: new Map(), lastAt: 0 };
+const ABBR = { ave: "Avenue", st: "Street", rd: "Road", dr: "Drive", cres: "Crescent", ctrl: "Central", ctr: "Centre",
+  jln: "Jalan", lor: "Lorong", upp: "Upper", nth: "North", sth: "South", pl: "Place", cl: "Close", pk: "Park",
+  bt: "Bukit", tg: "Tanjong", kg: "Kampong", hts: "Heights", gdns: "Gardens", ter: "Terrace", ln: "Lane", ind: "Industrial" };
+// "Blk 123 Ang Mo Kio Ave 3" → "123 Ang Mo Kio Avenue 3" (OpenStreetMap stores full street names).
+function expandAddress(q) {
+  return q.trim().replace(/^(blk|block)\s+/i, "").replace(/\b([a-z]+)\b\.?/gi, (w, s) => ABBR[s.toLowerCase()] || w);
+}
+const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+async function nominatim(q) {
+  if (geo.cache.has(q)) return geo.cache.get(q);
+  const wait = 1100 - (Date.now() - geo.lastAt);
+  if (wait > 0) await sleepMs(wait);
+  geo.lastAt = Date.now();
+  const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=sg&limit=5&accept-language=en&q=" + encodeURIComponent(q);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const out = (await res.json()).map((r) => {
+    const parts = r.display_name.split(",").map((s) => s.trim());
+    let name = r.name || parts[0];
+    // A bare block number or postal code ("123", "560123") reads better with the street or area after it.
+    if (/^\d+[A-Z]?$/i.test(name) && parts[1]) name = `${name} ${parts[1]}`;
+    return { lat: Number(r.lat), lng: Number(r.lon), name, label: r.display_name.replace(/, Singapore$/, "") };
+  });
+  geo.cache.set(q, out);
+  return out;
+}
+async function findAddress() {
+  const raw = $("q").value.trim();
+  if (raw.length < 3 || geo.status === "loading") return;
+  geo.query = raw; geo.status = "loading"; geo.results = []; render();
+  try {
+    const expanded = expandAddress(raw);
+    let results = await nominatim(expanded);
+    if (!results.length && expanded !== raw) results = await nominatim(raw);
+    geo.results = results; geo.status = "done";
+  } catch (err) {
+    geo.status = "error"; geo.error = err.message;
+  }
+  if ($("q").value.trim() === geo.query) render();
+}
+function placesHtml() {
+  const q = $("q").value.trim();
+  if (q.length < 3) return "";
+  if (geo.query !== q || geo.status === "idle") {
+    return `<button class="place-find" type="button">🏠 Find address “${esc(q)}”<span>Press Enter or tap to look it up and see chargers nearby</span></button>`;
+  }
+  if (geo.status === "loading") return `<div class="place-msg">Looking up “${esc(q)}”…</div>`;
+  if (geo.status === "error") return `<div class="place-msg">Couldn't look up that address (${esc(geo.error)}). Try again in a moment.</div>`;
+  if (!geo.results.length) return `<div class="place-msg">No address found for “${esc(q)}”. Try a postal code, e.g. 560123.</div>`;
+  return `<div class="places"><div class="places-h">Addresses</div>` + geo.results.map((r, i) => `
+    <button class="place-item" type="button" data-place="${i}"><b>🏠 ${esc(r.name)}</b><span>${esc(r.label)}</span></button>`).join("") +
+    `<div class="places-note">Address search by OpenStreetMap</div></div>`;
+}
+const placeIcon = L.divIcon({ className: "", iconSize: [30, 30], iconAnchor: [15, 15], html: '<div class="place-dot">🏠</div>' });
+function setPlace(r) {
+  place = { lat: r.lat, lng: r.lng, label: r.label, name: r.name };
+  if (placeMarker) placeMarker.remove();
+  placeMarker = L.marker([r.lat, r.lng], { icon: placeIcon, zIndexOffset: 1100, keyboard: false }).addTo(map).bindTooltip(r.name);
+  $("placeName").textContent = r.name;
+  $("placePill").title = r.label;
+  $("placePill").hidden = false;
+  // Show every charger, nearest to this address first.
+  $("q").value = ""; geo.status = "idle";
+  $("sort").value = "dist";
+  map.setView([r.lat, r.lng], 16);
+  if (isMobile()) { $("q").blur(); setSheet("half"); }
+  render();
+  $("list").scrollTop = 0;
+}
+function clearPlace() {
+  place = null;
+  if (placeMarker) { placeMarker.remove(); placeMarker = null; }
+  $("placePill").hidden = true;
+  if ($("sort").value === "dist" && !me) $("sort").value = "";
+  render();
+}
+$("placeClear").addEventListener("click", clearPlace);
+
 $("list").addEventListener("click", (e) => {
+  if (e.target.closest(".place-find")) return findAddress();
+  const p = e.target.closest(".place-item");
+  if (p) return setPlace(geo.results[Number(p.dataset.place)]);
   const el = e.target.closest(".item");
   if (!el) return;
   const m = markers.get(el.dataset.id);
@@ -430,7 +533,7 @@ $("list").addEventListener("click", (e) => {
   if (isMobile()) { document.activeElement?.blur(); setSheet("peek"); }
   cluster.zoomToShowLayer(m, () => m.openPopup());
 });
-$("sort").addEventListener("change", () => { if ($("sort").value === "dist" && !me) $("locate").click(); });
+$("sort").addEventListener("change", () => { if ($("sort").value === "dist" && !origin()) $("locate").click(); });
 ["q", "op", "current", "sort", "onlyAvail", "withParking"].forEach((id) => $(id).addEventListener("input", render));
 
 // --- Your location ----------------------------------------------------------
@@ -450,15 +553,17 @@ function onPosition(pos) {
     accuracyCircle.setLatLng(ll).setRadius(acc);
   }
   $("locate").textContent = "📍 Near me";
-  // Centre on the first fix (if you're in Singapore) or when "Near me" was pressed.
-  if (wantCentre || (!centredOnce && inSingapore(me))) {
+  // Centre on the first fix (if you're in Singapore) or when "Near me" was pressed,
+  // but not while you're looking around a searched address.
+  if (wantCentre || (!centredOnce && !place && inSingapore(me))) {
     map.setView(ll, Math.max(map.getZoom(), 15));
     centredOnce = true;
   }
   if (wantCentre && !$("sort").value) $("sort").value = "dist";
   wantCentre = false;
   // Distances only need refreshing after a real move; re-rendering 2,800 markers on every GPS tick is wasteful.
-  if (!lastRenderedAt || km(lastRenderedAt, me) > 0.1) { lastRenderedAt = me; render(); }
+  // (Distances come from the searched address while one is set, so GPS moves don't change them.)
+  if (!place && (!lastRenderedAt || km(lastRenderedAt, me) > 0.1)) { lastRenderedAt = me; render(); }
 }
 function onPositionError(err) {
   $("locate").textContent = "📍 Near me";
@@ -472,6 +577,8 @@ function startTracking() {
 startTracking();
 
 $("locate").addEventListener("click", () => {
+  // "Near me" means your real location again, not a searched address.
+  if (place) { place = null; if (placeMarker) { placeMarker.remove(); placeMarker = null; } $("placePill").hidden = true; }
   if (!navigator.geolocation) return alert("Geolocation isn't supported in this browser.");
   if (me) {
     map.setView([me.lat, me.lng], Math.max(map.getZoom(), 15));
@@ -608,8 +715,13 @@ const resetPageScroll = () => { if (scrollX || scrollY) scrollTo(0, 0); };
 $("q").addEventListener("blur", () => setTimeout(resetPageScroll, 50));
 addEventListener("scroll", resetPageScroll);
 window.visualViewport?.addEventListener("resize", () => setTimeout(() => { resetPageScroll(); updatePopupPadding(); }, 50));
-// Pressing Search/Go on the phone keyboard closes the keyboard.
-$("q").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
+// Enter (Search/Go on a phone keyboard) looks the text up as an address; on phones it also closes the keyboard.
+$("q").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  findAddress();
+  if (isMobile()) e.target.blur();
+});
 // Tapping the map while the list fills the screen drops it back to half.
 map.on("click", () => { if (isMobile() && app.dataset.sheet === "full") setSheet("half"); });
 
