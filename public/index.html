@@ -22,6 +22,8 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
     font: 13px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  /* The app is one fixed screen: the page itself must never scroll (iOS scrolls it when the keyboard opens). */
+  html, body { overflow: hidden; overscroll-behavior: none; }
   /* Map fills the screen; the translucent panel is docked to the left edge over it */
   .app { --panel-w: 380px; --panel-h: 45%; --gap: 0px; position: relative; height: 100%; overflow: hidden; }
   .mapwrap { position: absolute; inset: 0; }
@@ -139,6 +141,8 @@
     #toggle { display: none; }
     header .stats { display: none; }
     .leaflet-top { top: env(safe-area-inset-top, 0px); }
+    /* iPhone Safari zooms the whole page into any text field under 16px and stays zoomed. */
+    .controls input:not([type=checkbox]), .controls select { font-size: 16px; }
   }
 </style>
 </head>
@@ -598,6 +602,14 @@ setSheet(["peek", "half", "full"].includes(store.get("sheet")) ? store.get("shee
 
 // Searching on a phone: open the sheet fully so results sit above the keyboard.
 $("q").addEventListener("focus", () => { if (isMobile()) setSheet("full"); });
+// iOS scrolls the page up to make room for the keyboard and can leave it there, pushing the
+// sheet off the bottom of the screen. Snap back whenever the keyboard closes or the page moves.
+const resetPageScroll = () => { if (scrollX || scrollY) scrollTo(0, 0); };
+$("q").addEventListener("blur", () => setTimeout(resetPageScroll, 50));
+addEventListener("scroll", resetPageScroll);
+window.visualViewport?.addEventListener("resize", () => setTimeout(() => { resetPageScroll(); updatePopupPadding(); }, 50));
+// Pressing Search/Go on the phone keyboard closes the keyboard.
+$("q").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
 // Tapping the map while the list fills the screen drops it back to half.
 map.on("click", () => { if (isMobile() && app.dataset.sheet === "full") setSheet("half"); });
 
